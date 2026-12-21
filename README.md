@@ -32,3 +32,7 @@ Angular scrive i file pubblicabili in `dist/catalogo-libri/browser`.
 ## Dati e servizi
 
 La libreria viene conservata nello storage del browser e non si sincronizza tra dispositivi. Le ricerche e alcuni metadati dei libri usano le API pubbliche di Open Library. Le preferenze di font vengono salvate localmente nel browser.
+
+## Pubblicazione su GitHub Pages
+
+Il workflow in `.github/workflows/deploy.yml` compila e pubblica il sito a ogni push sul branch `main`. La prima volta, nelle impostazioni della repository, imposta **Pages → Build and deployment → Source → GitHub Actions**. Dopo il primo deploy, il sito sarà disponibile su `https://bloodylety.github.io/Bubabook/`.
