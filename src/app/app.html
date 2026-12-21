@@ -1,0 +1,78 @@
+<div class="app-shell">
+  <aside class="sidebar" aria-label="Navigazione principale">
+    <a class="brand" routerLink="/" aria-label="BubaBook, vai al catalogo"><span class="brand-mark" aria-hidden="true">B</span><span>BubaBook<small>la tua biblioteca</small></span></a>
+    <div class="nav-label">LA TUA LIBRERIA</div>
+    <nav class="main-nav">
+      <a class="nav-link active" routerLink="/" aria-current="page"><span class="nav-icon">▦</span> Catalogo <span class="nav-count">{{ books().length }}</span></a>
+      <button class="nav-link" type="button" (click)="updateStatusFilter('reading')"><span class="nav-icon">◷</span> In lettura <span class="nav-count">{{ countStatus('reading') }}</span></button>
+      <button class="nav-link" type="button" (click)="updateStatusFilter('to-read')"><span class="nav-icon">♡</span> Da leggere</button>
+      <button class="nav-link" type="button" (click)="updateStatusFilter('read')"><span class="nav-icon">✓</span> Letti</button>
+    </nav>
+    <div class="nav-label collections-label">RACCOLTE</div>
+    <nav class="main-nav collections"><button class="nav-link" type="button" (click)="updateGenreFilter('all')"><span class="collection-dot moss"></span> Tutti i generi</button>@for (genre of genres(); track genre) {<button class="nav-link" type="button" (click)="updateGenreFilter(genre)"><span class="collection-dot clay"></span> {{ genre }}</button>}</nav>
+    <div class="sidebar-bottom">
+      <div class="reading-note"><span class="note-icon">✳</span><p><strong>La tua raccolta resta tua</strong><br>Salvata su questo dispositivo.</p></div>
+      <div class="backup-actions"><button type="button" (click)="exportBackup()">↓ Esporta backup</button><label>↑ Importa backup<input type="file" accept="application/json,.json" (change)="importBackup($event)"></label></div>
+    </div>
+  </aside>
+
+  <main class="main-area">
+    <header class="topbar"><div class="breadcrumb"><span>La tua libreria</span><span class="crumb-slash">/</span><strong>Catalogo</strong></div><div class="top-actions"><label class="font-picker"><span>Font titoli</span><select [value]="selectedFont()" (change)="setTitleFont($any($event.target).value)" aria-label="Scegli il font dei titoli">@for (font of titleFonts; track font) {<option [value]="font">{{ font }}</option>}</select></label><span class="local-indicator"><i></i> Salvata sul dispositivo</span></div></header>
+    <section class="page-content">
+      <section class="shelf-section">
+        <div class="library-heading"><div><div class="eyebrow"><span></span> BUBABOOK · LA TUA COLLEZIONE</div><h1>La tua libreria</h1><p class="intro">I tuoi libri, al loro posto.</p></div><button class="add-book" type="button" (click)="openAdd()"><span>+</span> Aggiungi un libro</button></div>
+        <div class="toolbar"><label class="search-box"><span aria-hidden="true">⌕</span><input type="search" [value]="query()" (input)="updateQuery($any($event.target).value)" placeholder="Cerca per titolo, autore, ISBN o genere..." aria-label="Cerca per titolo, autore, ISBN o genere"></label><div class="filter-actions"><label class="select-wrap"><span class="visually-hidden">Filtra per stato</span><select [value]="statusFilter()" (change)="updateStatusFilter($any($event.target).value)"><option value="all">Tutti gli stati</option><option value="to-read">Da leggere</option><option value="reading">In lettura</option><option value="read">Letto</option></select></label><label class="select-wrap"><span class="visually-hidden">Filtra per genere</span><select [value]="genreFilter()" (change)="updateGenreFilter($any($event.target).value)"><option value="all">Tutti i generi</option>@for (genre of genres(); track genre) {<option [value]="genre">{{ genre }}</option>}</select></label><label class="select-wrap sort-select"><span class="visually-hidden">Ordina i libri</span><select [value]="sortMode()" (change)="updateSort($any($event.target).value)"><option value="title">Titolo (A–Z)</option><option value="author">Autore (A–Z)</option><option value="recent">Più recenti</option><option value="rating">Valutazione</option></select></label></div></div>
+
+        @if (filteredBooks().length) {
+          <div class="bookcase">
+            @for (shelf of shelves(); track shelf.status) {
+              <div class="shelf-row" [attr.aria-label]="statusLabel(shelf.status)">
+                @for (book of shelf.books; track book.id; let i = $index) {
+                  <button class="volume" [class.volume-featured]="i % 7 === 3" [class.volume-small]="pageSize(book) === 'small'" [class.volume-medium]="pageSize(book) === 'medium'" [class.volume-large]="pageSize(book) === 'large'" [style.background-color]="coverStyle(book, i)" [style.color]="coverTextColor(book)" type="button" (click)="openDetails(book)" [attr.aria-label]="book.title + ', ' + book.author + ', ' + statusLabel(book.status) + (book.isFavorite ? ', preferito' : '')">
+                    @if (book.coverUrl) {<img class="palette-probe" [src]="book.coverUrl" crossorigin="anonymous" alt="" (load)="sampleCoverColor(book, $event)">}
+                    <span class="spine-author">{{ book.author }}</span>@if (book.isFavorite) {<span class="favorite-mark" aria-hidden="true">♥</span>}<strong>{{ book.title }}</strong><span class="spine-footer">{{ spineRating(book) }}</span>
+                  </button>
+                }
+              </div>
+              <div class="shelf-rail"><span class="status-pill" [class.status-reading]="shelf.status === 'reading'" [class.status-wish]="shelf.status === 'to-read'" [class.status-read]="shelf.status === 'read'">{{ shelf.status === 'reading' ? '◧' : shelf.status === 'read' ? '✓' : '♡' }} &nbsp; {{ statusLabel(shelf.status) }} · {{ shelf.books.length }}</span></div>
+            }
+          </div>
+        } @else {
+          <div class="empty-state"><span class="empty-mark">✧</span><h2>{{ books().length ? 'Nessun libro trovato' : 'Il tuo primo scaffale ti aspetta' }}</h2><p>{{ books().length ? 'Prova a cambiare la ricerca o i filtri.' : 'Aggiungi un titolo per iniziare a costruire la tua libreria.' }}</p>@if (books().length) {<button class="filter-button" type="button" (click)="clearFilters()">Rimuovi filtri</button>} @else {<button class="add-book" type="button" (click)="openAdd()"><span>+</span> Aggiungi il primo libro</button>}</div>
+        }
+        <p class="library-count">{{ filteredBooks().length }} {{ filteredBooks().length === 1 ? 'libro' : 'libri' }} in vista <span>·</span> {{ books().length }} nella libreria</p>
+      </section>
+    </section>
+  </main>
+</div>
+
+@if (info()) {<div class="toast" role="status">{{ info() }}</div>}
+
+@if (modalOpen()) {
+  <div class="modal-backdrop" (click)="closeModal()" (keydown.escape)="closeModal()"><section class="book-modal" role="dialog" aria-modal="true" aria-labelledby="form-title" (click)="$event.stopPropagation()">
+    <div class="modal-heading"><div><span class="eyebrow">BUBABOOK · CATALOGO</span><h2 id="form-title">{{ editingId() ? 'Modifica libro' : 'Aggiungi un libro' }}</h2><p>Inserisci i dettagli del volume per sistemarlo sul tuo scaffale.</p></div><button type="button" class="modal-close" aria-label="Chiudi" (click)="closeModal()">×</button></div>
+    <form (submit)="$event.preventDefault(); saveBook()"><div class="lookup-panel"><div><strong>Trova il libro nel catalogo online</strong><small>Cerca per titolo, autore o ISBN e importa i dati trovati.</small></div><button class="lookup-button" type="button" [disabled]="lookupLoading()" (click)="lookupBooks()">{{ lookupLoading() ? 'Cerco…' : '⌕ Cerca su Open Library' }}</button></div>
+      @if (lookupMessage()) {<p class="lookup-message" role="status">{{ lookupMessage() }}</p>}
+      @if (catalogResults().length) {<div class="lookup-results" aria-label="Risultati Open Library">@for (result of catalogResults(); track result.key) {<button class="lookup-result" type="button" (click)="selectCatalogBook(result)"><span class="result-cover">@if (result.cover_i) {<img [src]="'https://covers.openlibrary.org/b/id/' + result.cover_i + '-S.jpg'" alt="">} @else {<span>✧</span>}</span><span class="result-copy"><strong>{{ result.title || 'Titolo non disponibile' }}</strong><small>{{ result.author_name?.join(', ') || 'Autore non indicato' }}</small><small>{{ result.first_publish_year || '' }} {{ result.subject?.[0] || '' }}{{ result.number_of_pages ? ' · ' + result.number_of_pages + ' pagine' : '' }}</small></span><span class="import-mark">＋</span></button>}</div>}
+      <div class="manual-divider"><span>oppure completa i dettagli manualmente</span></div><div class="form-grid">
+      <label class="form-field full-field">Titolo <span>*</span><input autofocus [value]="draft().title" (input)="updateDraft('title', $any($event.target).value)" placeholder="Titolo del libro"></label>
+      <label class="form-field full-field">Autore <span>*</span><input [value]="draft().author" (input)="updateDraft('author', $any($event.target).value)" placeholder="Nome e cognome"></label>
+      <div class="form-field full-field">ISBN <div class="isbn-row"><input [value]="draft().isbn" (input)="updateDraft('isbn', $any($event.target).value)" placeholder="978..." inputmode="numeric"><button type="button" class="scan-button" (click)="scanIsbn()">⌗ Scansiona</button></div></div>
+      <label class="form-field">Genere<input [value]="draft().genre" (input)="updateDraft('genre', $any($event.target).value)" placeholder="Narrativa, saggio..."></label>
+      <div class="form-field spine-color-field">Colore del dorso <small>Automatico dai colori d’accento; viola BubaBook se la copertina manca.</small><div class="spine-color-control"><input type="color" [value]="draft().spineColor || '#70436f'" (input)="updateDraft('spineColor', $any($event.target).value)" aria-label="Scegli un colore personalizzato per il dorso"><button type="button" class="cancel-button" (click)="updateDraft('spineColor', undefined)">Usa automatico</button></div></div>
+      <label class="form-field">Anno<input type="number" min="0" max="2100" [value]="draft().publishedYear || ''" (input)="updateDraft('publishedYear', $any($event.target).value ? +$any($event.target).value : undefined)" placeholder="2024"></label>
+      <label class="form-field">Numero di pagine<input type="number" min="1" max="10000" [value]="draft().pageCount || ''" (input)="updateDraft('pageCount', $any($event.target).value ? +$any($event.target).value : undefined)" placeholder="Se noto"></label>
+      <label class="form-field">Stato di lettura<select [value]="draft().status" (change)="updateDraft('status', $any($event.target).value)"><option value="to-read">Da leggere</option><option value="reading">In lettura</option><option value="read">Letto</option></select></label>
+      <label class="form-field">Valutazione<select [value]="draft().rating || ''" (change)="updateDraft('rating', $any($event.target).value ? +$any($event.target).value : undefined)"><option value="">Nessuna</option>@for (rating of [5,4,3,2,1]; track rating) {<option [value]="rating">{{ rating }} stelle</option>}</select></label>
+      <label class="form-field">Piccantezza<select [value]="draft().spicyRating || ''" (change)="updateDraft('spicyRating', $any($event.target).value ? +$any($event.target).value : undefined)"><option value="">Nessuna</option>@for (rating of [5,4,3,2,1]; track rating) {<option [value]="rating">{{ '🌶️'.repeat(rating) }} · {{ rating }} su 5</option>}</select></label>
+      <label class="form-field full-field">URL copertina <small>facoltativo</small><input type="url" [value]="draft().coverUrl" (input)="updateDraft('coverUrl', $any($event.target).value)" placeholder="https://..."></label>
+      <label class="form-field full-field">Note<textarea rows="3" [value]="draft().notes" (input)="updateDraft('notes', $any($event.target).value)" placeholder="Le tue impressioni, citazioni o appunti..."></textarea></label>
+    </div>@if (error()) {<p class="form-error" role="alert">{{ error() }}</p>}<div class="modal-actions"><button class="cancel-button" type="button" (click)="closeModal()">Annulla</button><button class="add-book" type="submit">{{ editingId() ? 'Salva modifiche' : 'Aggiungi alla libreria' }}</button></div></form>
+  </section></div>
+}
+
+@if (selectedBook(); as book) {
+  <div class="modal-backdrop" (click)="selectedBook.set(null)"><section class="book-modal detail-modal" role="dialog" aria-modal="true" [attr.aria-label]="'Dettaglio: ' + book.title" (click)="$event.stopPropagation()"><button type="button" class="modal-close detail-close" aria-label="Chiudi" (click)="selectedBook.set(null)">×</button><div class="detail-cover" [style.background-color]="coverStyle(book, 2)">@if (book.coverUrl) {<img [src]="book.coverUrl" [alt]="'Copertina di ' + book.title">} @else {<span>{{ book.genre || 'BubaBook' }}</span>}</div><div class="detail-content"><span class="status-pill" [class.status-reading]="book.status === 'reading'" [class.status-wish]="book.status === 'to-read'" [class.status-read]="book.status === 'read'">{{ statusLabel(book.status) }}</span><h2>{{ book.title }}</h2><p class="detail-author">{{ book.author }}</p><dl>@if (book.isbn) {<div><dt>ISBN</dt><dd>{{ book.isbn }}</dd></div>}@if (book.genre) {<div><dt>Genere</dt><dd>{{ book.genre }}</dd></div>}@if (book.publishedYear) {<div><dt>Anno</dt><dd>{{ book.publishedYear }}</dd></div>}@if (book.pageCount) {<div><dt>Pagine</dt><dd>{{ book.pageCount }}</dd></div>}@if (book.rating) {<div><dt>Valutazione</dt><dd>★ {{ book.rating }} / 5</dd></div>}@if (book.spicyRating) {<div><dt>Piccantezza</dt><dd>{{ '🌶️'.repeat(book.spicyRating) }} · {{ book.spicyRating }} / 5</dd></div>}</dl>@if (book.notes) {<p class="detail-notes">{{ book.notes }}</p>}<label class="form-field">Stato<select [value]="book.status" (change)="updateBookStatus(book, $any($event.target).value)"><option value="to-read">Da leggere</option><option value="reading">In lettura</option><option value="read">Letto</option></select></label><div class="modal-actions detail-actions"><button class="favorite-toggle" [class.favorite-active]="book.isFavorite" type="button" (click)="toggleFavorite(book)" [attr.aria-label]="book.isFavorite ? 'Rimuovi dai preferiti' : 'Aggiungi ai preferiti'">{{ book.isFavorite ? '♥ Preferito' : '♡ Aggiungi ai preferiti' }}</button><button class="cancel-button" type="button" (click)="openEdit(book)">Modifica</button><button class="delete-button" type="button" (click)="deleteBook(book)">Rimuovi</button></div></div></section></div>
+}
+
+@if (scanOpen()) {<div class="modal-backdrop scanner-backdrop"><section class="scanner-modal" role="dialog" aria-modal="true" aria-label="Scansione ISBN"><div class="modal-heading"><div><span class="eyebrow">SCANSIONE ISBN</span><h2>Inquadra il codice</h2></div><button type="button" class="modal-close" aria-label="Chiudi scansione" (click)="stopScanner()">×</button></div><video id="isbn-camera" autoplay muted playsinline></video><p>{{ scanMessage() }}</p><button class="cancel-button" type="button" (click)="stopScanner()">Chiudi fotocamera</button></section></div>}

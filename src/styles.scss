@@ -1,0 +1,33 @@
+:root {
+  color-scheme: dark;
+  --color-canvas: #1b1921;
+  --color-surface: #24212b;
+  --color-surface-muted: #302c38;
+  --color-ink: #f1edf5;
+  --color-muted: #a39baa;
+  --color-line: #393440;
+  --color-primary: #a970d9;
+  --color-primary-dark: #854eb6;
+  --color-accent: #d29ae9;
+  --color-star: #deb56d;
+  --space-1: 4px; --space-2: 8px; --space-3: 12px; --space-4: 16px;
+  --space-6: 24px; --space-8: 32px; --space-12: 48px;
+  --radius-sm: 8px; --radius-md: 14px; --radius-lg: 20px; --radius-pill: 999px;
+  --shadow-card: 0 5px 22px rgba(48, 47, 37, .045);
+  font-family: 'Avenir Next', 'Segoe UI', sans-serif;
+  color: var(--color-ink);
+  background: var(--color-canvas);
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+body { margin: 0; min-width: 320px; min-height: 100vh; }
+button, input { font: inherit; }
+button, a { -webkit-tap-highlight-color: transparent; }
+button { color: inherit; }
+a { color: inherit; text-decoration: none; }
+:focus-visible { outline: 3px solid #bd8f53; outline-offset: 3px; }
+::selection { color: #fff; background: var(--color-primary); }
