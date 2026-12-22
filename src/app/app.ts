@@ -250,11 +250,12 @@ export class App {
     try {
       // Google Books è la prima fonte. Open Library viene interrogata solo se non restituisce libri.
       try {
-        const googleQuery = isbn ? `isbn:${isbn}` : [
-          this.draft().title.trim() ? `intitle:${this.draft().title.trim()}` : '',
-          this.draft().author.trim() ? `inauthor:${this.draft().author.trim()}` : '',
-        ].filter(Boolean).join(' ');
-        const googleParams = new URLSearchParams({ q: googleQuery, maxResults: '12', printType: 'books' });
+        // Il vincolo simultaneo su titolo e autore esclude molte edizioni tradotte
+        // o con varianti editoriali. Cerca sul titolo e lascia autore/edizione ai risultati.
+        const googleQuery = isbn ? `isbn:${isbn}` : this.draft().title.trim()
+          ? `intitle:${this.draft().title.trim()}`
+          : `inauthor:${this.draft().author.trim()}`;
+        const googleParams = new URLSearchParams({ q: googleQuery, maxResults: '20', printType: 'books' });
         const googleResponse = await fetch(`https://www.googleapis.com/books/v1/volumes?${googleParams}`);
         if (googleResponse.ok) {
           const googleData = await googleResponse.json() as GoogleBooksResponse;
@@ -327,7 +328,9 @@ export class App {
         const data = await fallbackResponse.json() as { docs?: OpenLibraryBook[] };
         this.catalogResults.set(data.docs ?? []);
       } else {
-        const query = [this.draft().title.trim(), this.draft().author.trim()].filter(Boolean).join(' ');
+        // Stesso criterio più permissivo nel fallback: la grafia dell’autore può
+        // cambiare tra ristampe e traduzioni anche quando il titolo è corretto.
+        const query = this.draft().title.trim() || this.draft().author.trim();
         const params = new URLSearchParams({ q: query, limit: '12', fields: 'key,title,author_name,isbn,subject,first_publish_year,number_of_pages,cover_i' });
         const response = await fetch(`https://openlibrary.org/search.json?${params}`);
         if (!response.ok) throw new Error('request');
