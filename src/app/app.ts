@@ -15,6 +15,7 @@ const TITLE_FONTS: Record<string, string> = {
 };
 interface OpenLibraryBook { key: string; title?: string; author_name?: string[]; isbn?: string[]; subject?: string[]; first_publish_year?: number; number_of_pages?: number; cover_i?: number; cover_url?: string; }
 interface OpenLibraryEdition { url?: string; title?: string; authors?: Array<{ name?: string }>; identifiers?: { isbn_10?: string[]; isbn_13?: string[] }; subjects?: Array<{ name?: string }>; publish_date?: string; number_of_pages?: number; cover?: { medium?: string; large?: string }; }
+interface GoogleBooksResponse { items?: Array<{ id: string; volumeInfo?: { title?: string; authors?: string[]; industryIdentifiers?: Array<{ identifier?: string }>; categories?: string[]; publishedDate?: string; pageCount?: number; imageLinks?: { thumbnail?: string; smallThumbnail?: string } } }>; }
 
 const emptyBook = (): Book => ({ id: '', title: '', author: '', isbn: '', genre: '', status: 'to-read', rating: undefined, spicyRating: undefined, isFavorite: false, notes: '', coverUrl: '', createdAt: '', updatedAt: '' });
 
@@ -247,6 +248,38 @@ export class App {
     if (!term) { this.lookupMessage.set('Scrivi titolo, autore o ISBN per cercare nel catalogo online.'); return; }
     this.lookupLoading.set(true); this.lookupMessage.set(''); this.catalogResults.set([]);
     try {
+      // Google Books è la prima fonte. Open Library viene interrogata solo se non restituisce libri.
+      try {
+        const googleQuery = isbn ? `isbn:${isbn}` : [
+          this.draft().title.trim() ? `intitle:${this.draft().title.trim()}` : '',
+          this.draft().author.trim() ? `inauthor:${this.draft().author.trim()}` : '',
+        ].filter(Boolean).join(' ');
+        const googleParams = new URLSearchParams({ q: googleQuery, maxResults: '12', printType: 'books' });
+        const googleResponse = await fetch(`https://www.googleapis.com/books/v1/volumes?${googleParams}`);
+        if (googleResponse.ok) {
+          const googleData = await googleResponse.json() as GoogleBooksResponse;
+          const googleResults: OpenLibraryBook[] = (googleData.items ?? []).map(item => {
+            const info = item.volumeInfo ?? {};
+            const identifiers = info.industryIdentifiers?.map(identifier => identifier.identifier || '').filter(Boolean) ?? [];
+            return {
+              key: `google:${item.id}`,
+              title: info.title,
+              author_name: info.authors,
+              isbn: identifiers,
+              subject: info.categories,
+              first_publish_year: Number(info.publishedDate?.match(/\d{4}/)?.[0]) || undefined,
+              number_of_pages: info.pageCount,
+              cover_url: (info.imageLinks?.thumbnail || info.imageLinks?.smallThumbnail || '').replace(/^http:/, 'https:'),
+            };
+          }).filter(result => !!result.title);
+          if (googleResults.length) {
+            this.catalogResults.set(googleResults);
+            this.lookupMessage.set('Risultati da Google Books. Scegli un’edizione per importare i dati.');
+            return;
+          }
+        }
+      } catch { /* Se Google Books non risponde, si prova comunque Open Library. */ }
+
       if (isbn) {
         // L’endpoint Books risolve direttamente l’edizione associata all’ISBN, inclusi i record italiani.
         const params = new URLSearchParams({ bibkeys: `ISBN:${isbn}`, jscmd: 'data', format: 'json' });
@@ -301,9 +334,9 @@ export class App {
         const data = await response.json() as { docs?: OpenLibraryBook[] };
         this.catalogResults.set(data.docs ?? []);
       }
-      if (!this.catalogResults().length) this.lookupMessage.set('Nessun risultato. Controlla l’ISBN oppure prova con titolo e autore. Open Library può non avere catalogato tutte le edizioni italiane.');
+      if (!this.catalogResults().length) this.lookupMessage.set('Nessun risultato né su Google Books né su Open Library. Controlla l’ISBN oppure prova con titolo e autore.');
     } catch {
-      this.lookupMessage.set('Non riesco a raggiungere Open Library in questo momento. Puoi riprovare o compilare i dati manualmente.');
+      this.lookupMessage.set('Non riesco a raggiungere Google Books o Open Library in questo momento. Puoi riprovare o compilare i dati manualmente.');
     } finally { this.lookupLoading.set(false); }
   }
 
@@ -313,7 +346,7 @@ export class App {
     const current = this.draft();
     this.draft.set({ ...current, title: result.title ?? current.title, author: result.author_name?.join(', ') ?? current.author, isbn, genre: result.subject?.[0] ?? current.genre, publishedYear: result.first_publish_year ?? current.publishedYear, pageCount: result.number_of_pages ?? current.pageCount, coverUrl });
     this.catalogResults.set([]);
-    this.lookupMessage.set('Dati importati da Open Library. Puoi rivederli e scegliere lo stato prima di salvare.');
+    this.lookupMessage.set('Dati importati dal catalogo. Puoi rivederli e scegliere lo stato prima di salvare.');
   }
 
   async scanIsbn(): Promise<void> {
