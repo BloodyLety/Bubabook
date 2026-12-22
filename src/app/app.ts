@@ -1,6 +1,7 @@
 import { Component, computed, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
+import { BrowserMultiFormatReader, IScannerControls } from '@zxing/browser';
 import { Book, ReadingStatus, STATUS_LABELS } from './book.model';
 import { BookService } from './book.service';
 
@@ -12,9 +13,6 @@ const TITLE_FONTS: Record<string, string> = {
   Fraunces: "Fraunces, Georgia, serif",
   Lora: "Lora, Georgia, serif",
 };
-interface ScanResult { rawValue: string; }
-interface Detector { detect(source: HTMLVideoElement): Promise<ScanResult[]>; }
-interface DetectorConstructor { new(options?: { formats: string[] }): Detector; }
 interface OpenLibraryBook { key: string; title?: string; author_name?: string[]; isbn?: string[]; subject?: string[]; first_publish_year?: number; number_of_pages?: number; cover_i?: number; cover_url?: string; }
 interface OpenLibraryEdition { url?: string; title?: string; authors?: Array<{ name?: string }>; identifiers?: { isbn_10?: string[]; isbn_13?: string[] }; subjects?: Array<{ name?: string }>; publish_date?: string; number_of_pages?: number; cover?: { medium?: string; large?: string }; }
 
@@ -48,6 +46,7 @@ export class App {
   readonly titleFonts = Object.keys(TITLE_FONTS);
   readonly selectedFont = signal('Playfair Display');
   private stream?: MediaStream;
+  private scannerControls?: IScannerControls;
   private scannerTimer?: number;
   private readonly coverLookupAttempted = new Set<string>();
   private readonly pageLookupAttempted = new Set<string>();
@@ -318,34 +317,34 @@ export class App {
   }
 
   async scanIsbn(): Promise<void> {
-    const DetectorClass = (globalThis as typeof globalThis & { BarcodeDetector?: DetectorConstructor }).BarcodeDetector;
-    if (!DetectorClass) { this.scanMessage.set('La scansione automatica non è disponibile in questo browser. Inserisci il codice ISBN nel campo.'); return; }
+    this.scanMessage.set('Consenti l’accesso alla fotocamera e inquadra il codice a barre sul retro del libro.');
+    this.scanOpen.set(true);
     try {
-      this.scanMessage.set('Consenti l’accesso alla fotocamera e inquadra il codice a barre sul retro del libro.');
-      this.scanOpen.set(true);
-      this.stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } }, audio: false });
+      if (!navigator.mediaDevices?.getUserMedia) throw new Error('Fotocamera non supportata');
+      // Lascia ad Angular il tempo di mostrare il video prima di avviare il lettore.
+      await new Promise(resolve => setTimeout(resolve, 0));
       const video = document.querySelector<HTMLVideoElement>('#isbn-camera');
-      if (!video) return;
-      video.srcObject = this.stream;
-      await video.play();
-      const detector = new DetectorClass({ formats: ['ean_13', 'ean_8'] });
-      const poll = async () => {
-        if (!this.scanOpen()) return;
-        try {
-          const codes = await detector.detect(video);
-          const isbn = codes.map(code => code.rawValue).find(value => value.startsWith('978') || value.startsWith('979'));
-          if (isbn) { this.updateDraft('isbn', isbn); this.scanMessage.set(`ISBN rilevato: ${isbn}`); this.stopScanner(); void this.lookupBooksForIsbn(isbn); return; }
-        } catch { /* Il video potrebbe non essere pronto al primo fotogramma. */ }
-        this.scannerTimer = window.setTimeout(() => void poll(), 450);
-      };
-      void poll();
-    } catch {
+      if (!video) throw new Error('Anteprima fotocamera non disponibile');
+      const reader = new BrowserMultiFormatReader();
+      this.scannerControls = await reader.decodeFromVideoDevice(undefined, video, result => {
+        const code = result?.getText().replace(/[^0-9X]/gi, '') ?? '';
+        if (/^(978|979)\d{10}$/.test(code)) {
+          this.updateDraft('isbn', code);
+          this.scanMessage.set(`ISBN rilevato: ${code}`);
+          this.stopScanner();
+          void this.lookupBooksForIsbn(code);
+        }
+      });
+    } catch (error) {
+      console.warn('Scansione ISBN non avviata', error);
       this.scanMessage.set('Fotocamera non disponibile o permesso negato. Puoi inserire l’ISBN manualmente.');
       this.stopScanner(false);
     }
   }
 
   stopScanner(close = true): void {
+    this.scannerControls?.stop();
+    this.scannerControls = undefined;
     if (this.scannerTimer) window.clearTimeout(this.scannerTimer);
     this.stream?.getTracks().forEach(track => track.stop());
     this.stream = undefined;
